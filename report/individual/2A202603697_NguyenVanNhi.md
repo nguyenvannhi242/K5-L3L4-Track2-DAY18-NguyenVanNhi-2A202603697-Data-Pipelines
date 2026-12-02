@@ -19,10 +19,10 @@ Giới hạn mô phỏng: WAL, replication slot, Kafka và Schema Registry đề
 
 ## 3. Kết quả và bằng chứng
 
-Code: [`lab/src/template.py`](../../lab/src/template.py). Log: thư mục [`lab/results`](../../lab/results).
+Code: `lab/src/template.py`. Log: thư mục `lab/results`.
 
 | CP | Commit | Lệnh kiểm tra | Log | Kết quả |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | CP0 | `d5c10d7` | `python lab/tools/check_frozen.py`, `python lab/src/template.py` | — | FROZEN OK 17/17; smoke không crash; 10 test autograder fail (đúng như starter) |
 | CP1 | `c6cc138` | `python lab/tools/test_lab.py lab/tests/autograder -k m1 -v` | [cp1-m1.txt](../../lab/results/cp1-m1.txt) | 2 passed |
 | CP2 | `4ba8ede` | `... -k m2 -v` | [cp2-m2.txt](../../lab/results/cp2-m2.txt) | 3 passed |
@@ -36,6 +36,7 @@ Code: [`lab/src/template.py`](../../lab/src/template.py). Log: thư mục [`lab/
 Cách làm: nạp 10 vận đơn seed, tạo slot `logix_m1_slot` tại LSN 0, cập nhật `LX-HOP-001` qua IN_TRANSIT → DELIVERY_FAILED → COD_COLLECTED, rồi hard-delete `LX-DEL-001`. Sau đó so sánh `extract_nightly_batch()` với `read_cdc_events(..., include_tombstones=True)`.
 
 Kết quả chạy thật:
+
 - Batch trả về 9 vận đơn, không có `LX-DEL-001` (`batch_saw_delete=False`) và không có dòng nào ở trạng thái DELIVERY_FAILED (`batch_saw_intermediate_failed=False`) — batch chỉ thấy trạng thái cuối cùng.
 - CDC có 1 sự kiện `op='d'` cho `LX-DEL-001` (`before` giữ dữ liệu cũ, `after=None`) và 1 tombstone (`value=None`).
 - Chuỗi trạng thái CDC của `LX-HOP-001`: `['CREATED', 'IN_TRANSIT', 'DELIVERY_FAILED', 'COD_COLLECTED']`.
@@ -59,13 +60,14 @@ Mỗi lượt dùng broker và sink mới, nạp 14 bản ghi của file sự ki
 Kết quả bốn lượt (`crash_after_n=4`, trích [cp3-m3-metrics.json](../../lab/results/cp3-m3-metrics.json)):
 
 | Lượt | Số dòng | Tổng COD (VND) | SHA-256 |
-|---|---:|---:|---|
+| --- | --- | --- | --- |
 | Merge không crash (golden) | 5 | 2.650.000 | `f5f29671…98fa56` |
 | Merge có replay | 5 | 2.650.000 | `f5f29671…98fa56` (trùng golden) |
 | Append không crash (baseline) | 12 | 7.850.000 | `36500a95…b17a9` |
 | Append có replay | 16 | 10.900.000 | `dee53df5…4b65b` |
 
 Phân biệt hai loại sai số:
+
 - **Sai số do kiểu sink append** (có cả khi không crash): 12 dòng so với 5 dòng golden. Append ghi mỗi lần cập nhật thành một dòng mới, không xóa được `LX-2003`, và còn ghi trùng LSN 109 có sẵn trong nguồn → tổng COD 7.850.000 thay vì 2.650.000.
 - **Sai số tăng thêm do replay**: 16 − 12 = **4 dòng** (`replay_extra_rows=4`), đúng bằng 4 thông điệp đã ghi vào sink trước khi crash (LSN 101–104) nhưng chưa commit offset nên bị đọc lại. Tổng COD tăng thêm 10.900.000 − 7.850.000 = 3.050.000 = 500.000 + 850.000 + 1.200.000 + 500.000.
 - Merge sink không bị ảnh hưởng vì upsert theo `shipment_id` có chặn LSN (chỉ ghi khi LSN mới ≥ LSN hiện tại) và delete để lại watermark, nên ghi lại lần hai cho ra đúng trạng thái cũ → cùng SHA-256 với golden.
@@ -74,10 +76,11 @@ Test biên [pytest-edge.txt](../../lab/results/pytest-edge.txt) cũng xác nhậ
 
 ### M4 — Replication Slot Hygiene
 
-Tạo slot `logix_cod_slot`, `pause_connector`, ghi 12 sự kiện nhiễu vào `audit_noise` (bảng ngoài publication, mỗi sự kiện ~4 KB).
+Tạo slot `logix_cod_slot`, `pause_connector`, ghi 12 sự kiện nhiễu vào `audit_noise` (bảng ngoài publication, mỗi sự kiện \~4 KB).
 
 Kết quả chạy thật:
-- Lag khi connector dừng: **50.918 byte** > ngưỡng 32.768 → `alert_triggered=True`. Retained WAL lúc đó cũng 50.918 byte.
+
+- Lag khi connector dừng: **50.918 byte** &gt; ngưỡng 32.768 → `alert_triggered=True`. Retained WAL lúc đó cũng 50.918 byte.
 - Phục hồi A: `resume_connector` + `emit_heartbeat` → `confirmed_flush_lsn` nhảy tới LSN của heartbeat → lag = **0**.
 - Phục hồi B: `drop_replication_slot` + `reclaim_wal` → không còn slot nào giữ WAL → retained WAL = **0** byte.
 
@@ -88,6 +91,7 @@ Kết quả chạy thật:
 So sánh candidate với schema mới nhất của subject: trường mới bắt buộc mà không có `default` → breaking; trường cũ đổi `type` → breaking; còn lại thì `register_raw`.
 
 Kết quả chạy thật trên `schema_versions.json`:
+
 - v1: compatible, version 1 (baseline).
 - v2 (thêm `cod_fee_vnd`, `default: 0`): compatible, version 2.
 - v3: bị từ chối, `breaking_fields=['customs_clearance_code']`, lý do: thêm trường bắt buộc không có default nên dữ liệu cũ không đọc được bằng schema mới.
@@ -100,11 +104,12 @@ Bỏ qua phần tham khảo Docker/dbt; không có log stretch.
 
 ## 4. Quyết định kỹ thuật
 
-Quyết định quan trọng nhất là **thời điểm commit offset** trong `consume_batch_with_sink`: ghi sink trước, chỉ commit offset sau khi cả batch xong, và điểm crash đặt sau khi ghi sink nhưng trước khi commit. Đầu vào là các thông điệp chưa commit; đầu ra là số thông điệp đã xử lý và offset mới của từng partition.
-
-Đánh đổi: cách này cho at-least-once — không mất dữ liệu nhưng có thể ghi trùng khi replay. Vì vậy tính đúng phụ thuộc vào sink có idempotent hay không: merge (upsert có chặn LSN) chịu được replay, append thì không (+4 dòng). Nếu commit offset trước khi ghi sink thì sẽ thành at-most-once: crash có thể làm mất sự kiện mà không có cách đọc lại.
-
-Production so với mô phỏng: ở Kafka thật, consumer thường commit theo chu kỳ hoặc theo batch, có rebalance, và có thể dùng transaction/exactly-once; trong engine này offset là một dict trong bộ nhớ, commit theo partition một lần cuối batch, và không có rebalance.
+1. Thứ tự ghi sink và commit offset: ghi sink trước, commit sau, nếu đổi ngược lại thì mất dữ liệu.
+2. Nhược điểm của at-least-once: có thể ghi trùng khi replay. nếu offset chưa commit chạy lại thì đọc từ offset cũ, 4 thông điệp LSN 101-104 bị ghi lần 2
+3. Vì sao merge chịu được replay, append thì không: merge upsert theo shipment_id nên ghi đè, append thì thêm dòng mới
+4. Tách 2 loại sai số: 12 dòng do append, 4 dòng do replay
+5. Production khác mô phỏng: offset là 1 dict trong bộ nhớ, commit theo partition 1 lần cuối batch
+6. Nếu bắt buộc dùng sink append thì dùng shipment_id và lsn để lọc trùng khi tính tổng
 
 ## 5. Khó khăn và cách xử lý
 
@@ -115,11 +120,11 @@ Production so với mô phỏng: ở Kafka thật, consumer thường commit the
 ## 6. Tự đánh giá và sử dụng AI
 
 | Tiêu chí (RUBRIC) | Điểm tối đa | Tự đánh giá |
-|---|---:|---|
+| --- | --- | --- |
 | CP1 / M1 | 15 | Đạt: test M1 xanh, có log và giải thích |
 | CP2 / M2 | 20 | Đạt: commit/rollback/routing xanh |
 | CP3 / M3 | 35 | Đạt đủ hai tiêu chí: merge khớp golden (5 dòng, 2.650.000, cùng SHA-256); append 12 → 16 khi replay 4 thông điệp |
-| CP4 / M4 | 15 | Đạt: lag 50.918 > 32.768, heartbeat → 0, drop + reclaim → 0 |
+| CP4 / M4 | 15 | Đạt: lag 50.918 &gt; 32.768, heartbeat → 0, drop + reclaim → 0 |
 | CP5 / M5 | 15 | Đạt: v1, v2 chấp nhận; v3, v4 từ chối với tên trường cụ thể |
 
 FROZEN OK 17/17; toàn bộ `lab/tests` 33 passed. Không phát hiện mục chưa đạt.
