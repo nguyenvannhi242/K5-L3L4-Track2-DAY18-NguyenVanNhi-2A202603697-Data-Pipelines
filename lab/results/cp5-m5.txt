@@ -1,0 +1,11 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.2, pytest-8.4.2, pluggy-1.7.0 -- C:\Users\LAPTOP\Desktop\WORKSPACE\LAB 20K AI\K5-L3L4-Track2-DAY18-NguyenVanNhi-2A202603697-Data-Pipelines\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\LAPTOP\Desktop\WORKSPACE\LAB 20K AI\K5-L3L4-Track2-DAY18-NguyenVanNhi-2A202603697-Data-Pipelines
+configfile: lab\config\pytest.ini
+collecting ... collected 10 items / 8 deselected / 2 selected
+
+lab/tests/autograder/test_lab.py::test_m5_schema_backward_accepts_additive_column_with_default PASSED [ 50%]
+lab/tests/autograder/test_lab.py::test_m5_schema_backward_rejects_required_column_without_default_and_type_change PASSED [100%]
+
+======================= 2 passed, 8 deselected in 0.04s =======================

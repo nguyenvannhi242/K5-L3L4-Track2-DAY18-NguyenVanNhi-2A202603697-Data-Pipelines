@@ -396,12 +396,53 @@ def check_schema_evolution_backward(
         - reasons: List[str]
     """
     # TODO 7: Implement BACKWARD compatibility check.
-    _ = (registry, subject, candidate_schema)
+    latest = registry.get_latest_schema(subject)
+    if latest is None:
+        version = registry.register_raw(subject, candidate_schema)
+        return {
+            "compatible": True,
+            "registered_version": version,
+            "breaking_fields": [],
+            "reasons": [f"No previous schema for '{subject}': registered as baseline"],
+        }
+
+    old_fields = {f["name"]: f for f in latest.get("fields", [])}
+    breaking_fields: List[str] = []
+    reasons: List[str] = []
+
+    for field_def in candidate_schema.get("fields", []):
+        name = field_def["name"]
+        old = old_fields.get(name)
+        if old is None:
+            # New field: the new reader must fill it in for old records -> needs a default.
+            has_default = "default" in field_def
+            required = bool(field_def.get("required", not has_default))
+            if required and not has_default:
+                breaking_fields.append(name)
+                reasons.append(
+                    f"Field '{name}' added as required without a default: "
+                    "old records cannot be read by the new schema"
+                )
+        elif field_def.get("type") != old.get("type"):
+            breaking_fields.append(name)
+            reasons.append(
+                f"Field '{name}' changed type from '{old.get('type')}' to '{field_def.get('type')}'"
+            )
+
+    if breaking_fields:
+        return {
+            "compatible": False,
+            "registered_version": None,
+            "breaking_fields": breaking_fields,
+            "reasons": reasons,
+        }
+
+    version = registry.register_raw(subject, candidate_schema)
     return {
-        "compatible": False,
-        "registered_version": None,
+        "compatible": True,
+        "registered_version": version,
         "breaking_fields": [],
-        "reasons": ["Not implemented yet"],
+        "reasons": [f"BACKWARD compatible with latest version: registered as version {version}"],
     }
 
 
