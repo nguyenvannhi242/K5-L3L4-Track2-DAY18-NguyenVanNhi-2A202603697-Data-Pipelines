@@ -119,8 +119,28 @@ def write_order_and_outbox_atomic(
     Return True on commit.
     """
     # TODO 2: Replace placeholder with atomic transaction implementation.
-    _ = (db, order, event_id, event_type, fail_after_order)
-    return False
+    created_at_ms = int(order.get("updated_at_ms", 0)) or None
+    outbox_event: Dict[str, Any] = {
+        "id": event_id,
+        "aggregatetype": "Shipment",
+        "aggregateid": order["shipment_id"],
+        "type": event_type,
+        "payload": json.dumps(order, sort_keys=True),
+    }
+    if created_at_ms is not None:
+        outbox_event["created_at_ms"] = created_at_ms
+
+    # Both writes share ONE transaction: the inner helpers join it (nested
+    # db.transaction() just yields), so commit/rollback happens only here.
+    with db.transaction():
+        db.insert_shipment(order)
+        if fail_after_order:
+            raise RuntimeError(
+                f"Simulated failure after writing order {order['shipment_id']} "
+                "and before writing its outbox event"
+            )
+        db.insert_outbox_event(outbox_event)
+    return True
 
 
 def route_outbox_event(
@@ -137,8 +157,12 @@ def route_outbox_event(
         - Headers: {"event_id": outbox_record["id"], "event_type": outbox_record["type"]}
     """
     # TODO 3: Replace placeholder with broker.produce(...) call using Outbox Event Router rules.
-    _ = (outbox_record, topic_prefix)
-    return broker.produce("placeholder.topic", key="placeholder", value=None)
+    topic = f"{topic_prefix}.outbox.event.{outbox_record['aggregatetype']}"
+    payload = outbox_record["payload"]
+    value = json.loads(payload) if isinstance(payload, str) else dict(payload)
+    headers = {"event_id": str(outbox_record["id"]), "event_type": str(outbox_record["type"])}
+    # Key = aggregateid -> every event of one shipment hashes to the same partition (FIFO per shipment).
+    return broker.produce(topic, key=str(outbox_record["aggregateid"]), value=value, headers=headers)
 
 
 # =============================================================================

@@ -1,0 +1,12 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.2, pytest-8.4.2, pluggy-1.7.0 -- C:\Users\LAPTOP\Desktop\WORKSPACE\LAB 20K AI\K5-L3L4-Track2-DAY18-NguyenVanNhi-2A202603697-Data-Pipelines\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\LAPTOP\Desktop\WORKSPACE\LAB 20K AI\K5-L3L4-Track2-DAY18-NguyenVanNhi-2A202603697-Data-Pipelines
+configfile: lab\config\pytest.ini
+collecting ... collected 10 items / 7 deselected / 3 selected
+
+lab/tests/autograder/test_lab.py::test_m2_outbox_atomic_commit_writes_both_tables PASSED [ 33%]
+lab/tests/autograder/test_lab.py::test_m2_outbox_rolls_back_both_on_failure_preventing_dual_write PASSED [ 66%]
+lab/tests/autograder/test_lab.py::test_m2_outbox_router_keys_by_aggregateid_for_partition_ordering PASSED [100%]
+
+======================= 3 passed, 7 deselected in 0.05s =======================
