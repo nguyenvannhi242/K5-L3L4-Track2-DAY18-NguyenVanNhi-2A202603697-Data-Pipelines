@@ -6,7 +6,7 @@
 - MSSV: 2A202603697
 - Lớp: K5 · L3/L4 · Track2 · Day18
 - Repo bài nộp: https://github.com/nguyenvannhi242/K5-L3L4-Track2-DAY18-NguyenVanNhi-2A202603697-Data-Pipelines
-- Commit được nộp: commit cuối trên nhánh `main` (commit "Self-check: logs and report"); các commit theo checkpoint ở bảng mục 3.
+- Commit được nộp: commit cuối cùng (HEAD) của nhánh `main` tại thời điểm nộp link LMS. Code chốt ở `7138b7a` (CP5), log tự kiểm ở `b98d002`; các commit sau đó chỉ sửa báo cáo. Các commit theo checkpoint ở bảng mục 3.
 - Python, hệ điều hành và phiên bản dependency thực tế: Python 3.12.2, Windows 11 Home (10.0.26200), pytest 8.4.2
 
 ## 2. Tóm tắt cách làm
@@ -104,12 +104,19 @@ Bỏ qua phần tham khảo Docker/dbt; không có log stretch.
 
 ## 4. Quyết định kỹ thuật
 
-1. Thứ tự ghi sink và commit offset: ghi sink trước, commit sau, nếu đổi ngược lại thì mất dữ liệu.
-2. Nhược điểm của at-least-once: có thể ghi trùng khi replay. nếu offset chưa commit chạy lại thì đọc từ offset cũ, 4 thông điệp LSN 101-104 bị ghi lần 2
-3. Vì sao merge chịu được replay, append thì không: merge upsert theo shipment_id nên ghi đè, append thì thêm dòng mới
-4. Tách 2 loại sai số: 12 dòng do append, 4 dòng do replay
-5. Production khác mô phỏng: offset là 1 dict trong bộ nhớ, commit theo partition 1 lần cuối batch
-6. Nếu bắt buộc dùng sink append thì dùng shipment_id và lsn để lọc trùng khi tính tổng
+Cần ghi dữ liệu vào sink trước rồi mới commit offset. Nếu commit trước và hệ thống gặp sự cố khi chưa ghi xong, consumer sẽ bỏ qua những thông điệp chưa được ghi khi khởi động lại, dẫn đến mất dữ liệu (at-most-once). Ngược lại, ghi trước và commit sau (at-least-once) giúp tránh mất dữ liệu nhưng có thể gây trùng lặp. Trong bài thực nghiệm, do offset chưa được commit khi xảy ra crash nên 4 thông điệp có LSN từ 101–104 bị đọc và ghi lại lần thứ hai.
+
+Merge có khả năng xử lý replay mà không làm sai lệch kết quả (idempotent) nhờ upsert theo `shipment_id`, kiểm tra LSN và lưu watermark của các bản ghi đã xóa. Sau replay, merge vẫn cho kết quả đúng với 5 dòng, tổng COD là 2.650.000đ và mã SHA-256 trùng với golden.
+Trong khi đó, append luôn thêm dòng mới nên xảy ra hai loại sai lệch:
+
+* Do cơ chế append: Ngay cả khi không crash, append tạo ra 12 dòng, dư 7 dòng so với golden vì không cập nhật, không xóa bản ghi cũ và nguồn có sẵn LSN 109 bị lặp.
+* Do replay: Khi xảy ra crash, 4 dòng bị ghi thêm, nâng tổng số dòng từ 12 lên 16 và làm tổng COD tăng thêm 3.050.000đ.
+
+Việc sử dụng baseline không có crash giúp tách biệt hai nguyên nhân sai lệch trên.
+
+Trong mô phỏng, offset được lưu bằng dictionary trong bộ nhớ và commit theo partition ở cuối batch. Trong production, Kafka lưu offset trong topic `__consumer_offsets` để có thể khôi phục sau khi khởi động lại. Ngoài ra, nếu sử dụng auto-commit không phù hợp, offset có thể được commit trước khi sink ghi xong.
+
+Nếu bắt buộc sử dụng append, cần loại bỏ bản ghi trùng theo cặp (shipment_id, lsn), sau đó lấy bản ghi có LSN lớn nhất của mỗi vận đơn và loại bỏ các vận đơn đã bị xóa. Vì vậy, append phải lưu cả sự kiện delete. Cách này giúp giữ được lịch sử thay đổi dữ liệu nhưng làm tăng độ phức tạp và chi phí truy vấn.
 
 ## 5. Khó khăn và cách xử lý
 
