@@ -1,0 +1,10 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.2, pytest-8.4.2, pluggy-1.7.0 -- C:\Users\LAPTOP\Desktop\WORKSPACE\LAB 20K AI\K5-L3L4-Track2-DAY18-NguyenVanNhi-2A202603697-Data-Pipelines\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\LAPTOP\Desktop\WORKSPACE\LAB 20K AI\K5-L3L4-Track2-DAY18-NguyenVanNhi-2A202603697-Data-Pipelines
+configfile: lab\config\pytest.ini
+collecting ... collected 10 items / 9 deselected / 1 selected
+
+lab/tests/autograder/test_lab.py::test_m4_slot_hygiene_alerts_on_wal_growth_and_recovers PASSED [100%]
+
+======================= 1 passed, 9 deselected in 0.04s =======================
