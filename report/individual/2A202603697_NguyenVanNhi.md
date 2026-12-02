@@ -1,15 +1,14 @@
 # Báo cáo cá nhân — Lab 18
 
-Đổi tên thành MSSV_HoTen.md. Thay hướng dẫn bằng phần trình bày của bạn; không dùng AI viết thay báo cáo hoặc tạo kết quả.
 
 ## 1. Thông tin
 
-- Họ và tên:
-- MSSV:
-- Lớp:
-- Repo bài nộp:
+- Họ và tên: Nguyễn Văn Nhi
+- MSSV: 2A202603697
+- Lớp: K5 · L3/L4 · Track2 · Day18
+- Repo bài nộp: https://github.com/nguyenvannhi242/K5-L3L4-Track2-DAY18-NguyenVanNhi-2A202603697-Data-Pipelines
 - Commit được nộp:
-- Python, hệ điều hành và phiên bản dependency thực tế:
+- Python, hệ điều hành và phiên bản dependency thực tế: Python 3.12.2, Windows 11 Home (10.0.26200), pytest 8.4.2
 
 ## 2. Tóm tắt cách làm
 
